@@ -8,7 +8,7 @@ A browser-based genetic algorithm simulation where open-ended 3D creatures evolv
 - Creatures are simulated as connected point masses with distance constraints.
 - Muscle links change length with sine waves, which makes the creatures crawl, flop, roll, and occasionally discover surprisingly effective gaits.
 - Fitness is distance travelled during one generation.
-- Selection uses elitism plus tournament selection. Children are made with crossover and mutation, including body-node and link changes.
+- Selection uses elitism plus tournament selection. Children are made with crossover and mutation, including stronger structural changes: adding/removing body nodes, rewiring links, moving nodes, and occasional fresh body plans to keep the population varied.
 
 ## Controls
 

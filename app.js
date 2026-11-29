@@ -25,6 +25,7 @@ const addSphereButton = document.querySelector('#addSphereButton');
 const clearObstaclesButton = document.querySelector('#clearObstaclesButton');
 const bestSummary = document.querySelector('#bestSummary');
 const showBestButton = document.querySelector('#showBestButton');
+const exitBestButton = document.querySelector('#exitBestButton');
 
 const DT = 1 / 60;
 const GRAVITY = -9.8;
@@ -36,7 +37,7 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x0d1220, 35, 120);
 
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 300);
-camera.position.set(-8, 7, 14);
+camera.position.set(-10, 8, 19);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -71,7 +72,7 @@ grid.position.y = 0.01;
 scene.add(grid);
 
 const startLine = new THREE.Mesh(
-  new THREE.BoxGeometry(0.12, 0.04, 34),
+  new THREE.BoxGeometry(0.12, 0.04, 58),
   new THREE.MeshBasicMaterial({ color: 0xa7f3d0 })
 );
 startLine.position.set(0, 0.03, 0);
@@ -81,7 +82,7 @@ const distanceMarkers = new THREE.Group();
 scene.add(distanceMarkers);
 for (let x = 5; x <= 100; x += 5) {
   const marker = new THREE.Mesh(
-    new THREE.BoxGeometry(0.05, 0.025, 34),
+    new THREE.BoxGeometry(0.05, 0.025, 58),
     new THREE.MeshBasicMaterial({ color: x % 10 === 0 ? 0x7dd3fc : 0x334155, transparent: true, opacity: 0.75 })
   );
   marker.position.set(x, 0.025, 0);
@@ -139,19 +140,51 @@ function edgeKey(a, b) {
   return a < b ? `${a}:${b}` : `${b}:${a}`;
 }
 
-function randomGenome() {
-  const nodeCount = randInt(MIN_NODES, MAX_NODES);
-  const nodes = [];
-  for (let i = 0; i < nodeCount; i++) {
-    nodes.push({
-      x: rand(-1.1, 1.1),
-      y: rand(0.45, 1.55),
-      z: rand(-0.9, 0.9),
-      radius: rand(0.13, 0.28),
-      mass: rand(0.7, 1.5)
-    });
-  }
+function jitter(value, amount) {
+  return value + rand(-amount, amount);
+}
 
+function makeNode(x, y, z) {
+  return {
+    x: jitter(x, 0.12),
+    y: clamp(jitter(y, 0.1), 0.28, 2.4),
+    z: jitter(z, 0.12),
+    radius: rand(0.1, 0.34),
+    mass: rand(0.45, 1.9)
+  };
+}
+
+function archetypeNodes(kind) {
+  const count = randInt(MIN_NODES, MAX_NODES);
+  const nodes = [];
+  if (kind === 'chain') {
+    for (let i = 0; i < count; i++) nodes.push(makeNode(-1.5 + i * (3 / Math.max(count - 1, 1)), 0.65 + Math.sin(i * 1.3) * 0.18, Math.cos(i * 1.7) * 0.25));
+  } else if (kind === 'star') {
+    nodes.push(makeNode(0, 0.9, 0));
+    for (let i = 1; i < count; i++) {
+      const angle = (i / Math.max(count - 1, 1)) * Math.PI * 2;
+      nodes.push(makeNode(Math.cos(angle) * rand(0.8, 1.5), rand(0.35, 1.25), Math.sin(angle) * rand(0.8, 1.5)));
+    }
+  } else if (kind === 'walker') {
+    nodes.push(makeNode(-0.7, 1.05, 0), makeNode(0.7, 1.05, 0));
+    const legs = Math.max(3, count - 2);
+    for (let i = 0; i < legs; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      nodes.push(makeNode(rand(-0.9, 0.9), rand(0.3, 0.55), side * rand(0.65, 1.25)));
+    }
+  } else if (kind === 'tower') {
+    for (let i = 0; i < count; i++) nodes.push(makeNode(Math.sin(i * 2.1) * 0.35, 0.35 + i * 0.28, Math.cos(i * 1.6) * 0.35));
+  } else if (kind === 'wide') {
+    for (let i = 0; i < count; i++) nodes.push(makeNode(rand(-0.7, 0.7), rand(0.45, 1.25), -1.5 + i * (3 / Math.max(count - 1, 1))));
+  } else {
+    for (let i = 0; i < count; i++) nodes.push(makeNode(rand(-1.5, 1.5), rand(0.35, 1.8), rand(-1.3, 1.3)));
+  }
+  return nodes.slice(0, MAX_NODES);
+}
+
+function randomGenome() {
+  const kind = choice(['chain', 'star', 'walker', 'tower', 'wide', 'blob', 'blob']);
+  const nodes = archetypeNodes(kind);
   const edges = [];
   const used = new Set();
   const addEdge = (a, b) => {
@@ -165,20 +198,29 @@ function randomGenome() {
     edges.push({
       a,
       b,
-      rest: clamp(Math.sqrt(dx * dx + dy * dy + dz * dz), 0.35, 2.4),
-      muscle: Math.random() < 0.68,
+      rest: clamp(Math.sqrt(dx * dx + dy * dy + dz * dz), 0.3, 3.2),
+      muscle: Math.random() < 0.72,
       phase: rand(0, Math.PI * 2),
-      amp: rand(0.08, 0.42),
-      freq: rand(0.55, 2.2),
-      stiffness: rand(0.45, 0.95)
+      amp: rand(0.06, 0.5),
+      freq: rand(0.35, 2.8),
+      stiffness: rand(0.35, 1)
     });
   };
 
-  for (let i = 1; i < nodeCount; i++) addEdge(i, randInt(0, i - 1));
-  const extra = randInt(1, Math.max(2, nodeCount - 2));
-  for (let i = 0; i < extra; i++) addEdge(randInt(0, nodeCount - 1), randInt(0, nodeCount - 1));
+  if (kind === 'chain' || kind === 'tower' || kind === 'wide') {
+    for (let i = 1; i < nodes.length; i++) addEdge(i, i - 1);
+  } else if (kind === 'star') {
+    for (let i = 1; i < nodes.length; i++) addEdge(0, i);
+  } else if (kind === 'walker') {
+    addEdge(0, 1);
+    for (let i = 2; i < nodes.length; i++) addEdge(i, i % 2 === 0 ? 0 : 1);
+  } else {
+    for (let i = 1; i < nodes.length; i++) addEdge(i, randInt(0, i - 1));
+  }
+  const extra = randInt(0, Math.max(2, nodes.length - 2));
+  for (let i = 0; i < extra; i++) addEdge(randInt(0, nodes.length - 1), randInt(0, nodes.length - 1));
 
-  return { nodes, edges, fitness: 0 };
+  return { nodes, edges, fitness: 0, archetype: kind };
 }
 
 function cloneGenome(genome) {
@@ -197,9 +239,9 @@ function repairGenome(genome) {
     const key = edgeKey(edge.a, edge.b);
     if (seen.has(key)) return false;
     seen.add(key);
-    edge.rest = clamp(edge.rest, 0.3, 2.8);
-    edge.amp = clamp(edge.amp, 0, 0.55);
-    edge.freq = clamp(edge.freq, 0.2, 3.2);
+    edge.rest = clamp(edge.rest, 0.25, 3.4);
+    edge.amp = clamp(edge.amp, 0, 0.6);
+    edge.freq = clamp(edge.freq, 0.15, 3.6);
     edge.stiffness = clamp(edge.stiffness, 0.15, 1);
     return true;
   });
@@ -210,73 +252,119 @@ function repairGenome(genome) {
   genome.edges.forEach(edge => union(edge.a, edge.b));
   for (let i = 1; i < count; i++) {
     if (find(i) !== find(0)) {
+      let nearest = 0;
+      let nearestDistance = Infinity;
+      for (let j = 0; j < count; j++) {
+        if (j === i || find(j) !== find(0)) continue;
+        const dx = genome.nodes[i].x - genome.nodes[j].x;
+        const dy = genome.nodes[i].y - genome.nodes[j].y;
+        const dz = genome.nodes[i].z - genome.nodes[j].z;
+        const distance = dx * dx + dy * dy + dz * dz;
+        if (distance < nearestDistance) { nearestDistance = distance; nearest = j; }
+      }
       genome.edges.push({
         a: i,
-        b: 0,
-        rest: rand(0.7, 1.6),
-        muscle: Math.random() < 0.6,
+        b: nearest,
+        rest: clamp(Math.sqrt(nearestDistance), 0.35, 3),
+        muscle: Math.random() < 0.65,
         phase: rand(0, Math.PI * 2),
-        amp: rand(0.08, 0.35),
-        freq: rand(0.6, 2),
-        stiffness: rand(0.45, 0.9)
+        amp: rand(0.08, 0.42),
+        freq: rand(0.4, 2.6),
+        stiffness: rand(0.4, 0.95)
       });
-      union(i, 0);
+      union(i, nearest);
     }
   }
   return genome;
 }
 
 function crossover(a, b) {
-  const child = { nodes: [], edges: [], fitness: 0 };
-  const nodeCount = Math.random() < 0.5 ? a.nodes.length : b.nodes.length;
+  const child = { nodes: [], edges: [], fitness: 0, archetype: Math.random() < 0.5 ? a.archetype : b.archetype };
+  const baseCount = Math.random() < 0.5 ? a.nodes.length : b.nodes.length;
+  const nodeCount = clamp(baseCount + choice([-1, 0, 0, 1]), MIN_NODES, MAX_NODES);
+  const splice = randInt(1, Math.max(1, nodeCount - 1));
   for (let i = 0; i < nodeCount; i++) {
-    const source = Math.random() < 0.5 ? (a.nodes[i] || choice(a.nodes)) : (b.nodes[i] || choice(b.nodes));
+    const preferA = i < splice;
+    const primary = preferA ? a : b;
+    const secondary = preferA ? b : a;
+    const source = primary.nodes[i] || secondary.nodes[i] || choice(primary.nodes);
     child.nodes.push({ ...source });
   }
   const edgeMap = new Map();
   for (const edge of [...a.edges, ...b.edges]) {
+    if (edge.a >= nodeCount || edge.b >= nodeCount) continue;
     const key = edgeKey(edge.a, edge.b);
     if (!edgeMap.has(key) || Math.random() < 0.5) edgeMap.set(key, { ...edge });
   }
-  child.edges = [...edgeMap.values()].filter(() => Math.random() < 0.82);
+  child.edges = [...edgeMap.values()].filter(() => Math.random() < 0.78);
   return repairGenome(child);
 }
 
 function mutate(genome, rate) {
   const child = cloneGenome(genome);
+  const structuralRate = Math.min(0.65, rate * 1.7);
   for (const node of child.nodes) {
-    if (Math.random() < rate) node.x += rand(-0.22, 0.22);
-    if (Math.random() < rate) node.y = clamp(node.y + rand(-0.18, 0.18), 0.25, 2.1);
-    if (Math.random() < rate) node.z += rand(-0.22, 0.22);
-    if (Math.random() < rate * 0.6) node.radius = clamp(node.radius + rand(-0.04, 0.04), 0.09, 0.36);
-    if (Math.random() < rate * 0.5) node.mass = clamp(node.mass + rand(-0.18, 0.18), 0.35, 2.2);
+    if (Math.random() < rate) node.x += rand(-0.35, 0.35);
+    if (Math.random() < rate) node.y = clamp(node.y + rand(-0.3, 0.3), 0.22, 2.5);
+    if (Math.random() < rate) node.z += rand(-0.35, 0.35);
+    if (Math.random() < rate * 0.12) {
+      node.x = rand(-1.7, 1.7);
+      node.y = rand(0.3, 2);
+      node.z = rand(-1.5, 1.5);
+    }
+    if (Math.random() < rate * 0.8) node.radius = clamp(node.radius + rand(-0.07, 0.07), 0.08, 0.4);
+    if (Math.random() < rate * 0.7) node.mass = clamp(node.mass + rand(-0.3, 0.3), 0.3, 2.4);
   }
   for (const edge of child.edges) {
-    if (Math.random() < rate) edge.phase += rand(-0.8, 0.8);
-    if (Math.random() < rate) edge.amp = clamp(edge.amp + rand(-0.1, 0.1), 0, 0.55);
-    if (Math.random() < rate) edge.freq = clamp(edge.freq + rand(-0.35, 0.35), 0.2, 3.2);
-    if (Math.random() < rate * 0.7) edge.rest = clamp(edge.rest + rand(-0.16, 0.16), 0.3, 2.8);
-    if (Math.random() < rate * 0.25) edge.muscle = !edge.muscle;
+    if (Math.random() < rate) edge.phase += rand(-1.1, 1.1);
+    if (Math.random() < rate) edge.amp = clamp(edge.amp + rand(-0.14, 0.14), 0, 0.6);
+    if (Math.random() < rate) edge.freq = clamp(edge.freq + rand(-0.5, 0.5), 0.15, 3.6);
+    if (Math.random() < rate * 0.8) edge.rest = clamp(edge.rest + rand(-0.25, 0.25), 0.25, 3.4);
+    if (Math.random() < rate * 0.35) edge.muscle = !edge.muscle;
+    if (Math.random() < structuralRate * 0.28) edge.a = randInt(0, child.nodes.length - 1);
+    if (Math.random() < structuralRate * 0.28) edge.b = randInt(0, child.nodes.length - 1);
   }
-  if (Math.random() < rate * 0.55 && child.nodes.length < MAX_NODES) {
+  if (Math.random() < structuralRate && child.nodes.length < MAX_NODES) {
     const index = child.nodes.length;
-    child.nodes.push({ x: rand(-1.2, 1.2), y: rand(0.4, 1.6), z: rand(-0.9, 0.9), radius: rand(0.13, 0.27), mass: rand(0.7, 1.4) });
-    child.edges.push({ a: index, b: randInt(0, index - 1), rest: rand(0.6, 1.6), muscle: true, phase: rand(0, Math.PI * 2), amp: rand(0.1, 0.4), freq: rand(0.6, 2.2), stiffness: rand(0.45, 0.9) });
+    child.nodes.push(makeNode(rand(-1.7, 1.7), rand(0.3, 2), rand(-1.5, 1.5)));
+    child.edges.push({ a: index, b: randInt(0, index - 1), rest: rand(0.5, 2.2), muscle: true, phase: rand(0, Math.PI * 2), amp: rand(0.08, 0.5), freq: rand(0.35, 2.8), stiffness: rand(0.35, 1) });
+    if (Math.random() < 0.55) child.edges.push({ a: index, b: randInt(0, index - 1), rest: rand(0.5, 2.4), muscle: Math.random() < 0.75, phase: rand(0, Math.PI * 2), amp: rand(0.08, 0.45), freq: rand(0.35, 2.6), stiffness: rand(0.35, 1) });
   }
-  if (Math.random() < rate * 0.35 && child.nodes.length > MIN_NODES) {
+  if (Math.random() < structuralRate * 0.55 && child.nodes.length > MIN_NODES) {
     const removed = randInt(0, child.nodes.length - 1);
     child.nodes.splice(removed, 1);
     child.edges = child.edges
       .filter(edge => edge.a !== removed && edge.b !== removed)
       .map(edge => ({ ...edge, a: edge.a > removed ? edge.a - 1 : edge.a, b: edge.b > removed ? edge.b - 1 : edge.b }));
   }
-  if (Math.random() < rate * 0.6) {
-    child.edges.push({ a: randInt(0, child.nodes.length - 1), b: randInt(0, child.nodes.length - 1), rest: rand(0.5, 1.8), muscle: Math.random() < 0.7, phase: rand(0, Math.PI * 2), amp: rand(0.08, 0.42), freq: rand(0.5, 2.4), stiffness: rand(0.4, 0.95) });
+  if (Math.random() < structuralRate * 0.85) {
+    child.edges.push({ a: randInt(0, child.nodes.length - 1), b: randInt(0, child.nodes.length - 1), rest: rand(0.4, 2.6), muscle: Math.random() < 0.75, phase: rand(0, Math.PI * 2), amp: rand(0.06, 0.5), freq: rand(0.3, 3), stiffness: rand(0.3, 1) });
   }
-  if (Math.random() < rate * 0.3 && child.edges.length > child.nodes.length - 1) {
+  if (Math.random() < structuralRate * 0.5 && child.edges.length > child.nodes.length - 1) {
     child.edges.splice(randInt(0, child.edges.length - 1), 1);
   }
+  if (Math.random() < structuralRate * 0.22) {
+    const fresh = randomGenome();
+    child.nodes = fresh.nodes;
+    child.edges = fresh.edges;
+    child.archetype = fresh.archetype;
+  }
   return repairGenome(child);
+}
+
+function genomeSignature(genome) {
+  const nodes = genome.nodes.map(node => `${node.x.toFixed(1)},${node.y.toFixed(1)},${node.z.toFixed(1)}`).join('|');
+  const edges = genome.edges.map(edge => edgeKey(edge.a, edge.b)).sort().join('|');
+  return `${genome.nodes.length}:${genome.edges.length}:${nodes}:${edges}`;
+}
+
+function makeDiverseChild(parentA, parentB, existing, rate) {
+  let child = mutate(crossover(parentA, parentB), rate);
+  const signatures = new Set(existing.map(genomeSignature));
+  for (let attempt = 0; attempt < 4 && signatures.has(genomeSignature(child)); attempt++) {
+    child = mutate(child, Math.min(0.5, rate + 0.12));
+  }
+  return child;
 }
 
 function tournament(pop) {
@@ -289,7 +377,7 @@ function tournament(pop) {
 }
 
 function makeCreature(genome, lane, color) {
-  const z = (lane - (settings().populationSize - 1) / 2) * 1.35;
+  const z = (lane - (settings().populationSize - 1) / 2) * 2.05;
   const particles = genome.nodes.map(node => {
     const pos = new THREE.Vector3(node.x, node.y, z + node.z);
     return { pos, prev: pos.clone(), radius: node.radius, mass: node.mass };
@@ -352,6 +440,7 @@ function resetEvolution() {
   population = Array.from({ length: s.populationSize }, () => randomGenome());
   runButton.textContent = 'Run';
   showBestButton.disabled = true;
+  exitBestButton.hidden = true;
   bestSummary.textContent = 'No completed generation yet.';
   startGeneration();
   setStatus('Ready. Press Run to evolve weird creatures.');
@@ -454,9 +543,13 @@ function finishGeneration() {
   next.push(cloneGenome(sorted[0]));
   if (sorted[1]) next.push(cloneGenome(sorted[1]));
   while (next.length < s.populationSize) {
+    if (Math.random() < 0.08) {
+      next.push(randomGenome());
+      continue;
+    }
     const parentA = tournament(population);
     const parentB = tournament(population);
-    next.push(mutate(crossover(parentA, parentB), s.mutationRate));
+    next.push(makeDiverseChild(parentA, parentB, next, s.mutationRate));
   }
   population = next;
   startGeneration();
@@ -466,13 +559,26 @@ function finishGeneration() {
 function showBestCreature() {
   if (!bestGenome) return;
   showingBest = true;
+  running = false;
+  runButton.textContent = 'Run';
+  exitBestButton.hidden = false;
+  showBestButton.textContent = 'Restart best creature';
   clearCreatures();
   const showcase = makeCreature(cloneGenome(bestGenome), Math.floor(settings().populationSize / 2), 0xa7f3d0);
   showcase.startX = centerX(showcase.particles);
   creatures = [showcase];
   generationTime = 0;
   syncMeshes();
-  setStatus(`Showing best creature. Best distance ${bestDistance.toFixed(1)} m.`);
+  setStatus(`Showing best creature. Best distance ${bestDistance.toFixed(1)} m. Use Exit best view to return to the population.`);
+}
+
+function exitBestView() {
+  if (!showingBest) return;
+  showingBest = false;
+  exitBestButton.hidden = true;
+  showBestButton.textContent = 'Show best creature';
+  startGeneration();
+  setStatus(complete ? `Complete. Best distance ${bestDistance.toFixed(1)} m.` : 'Back to the population. Press Run to continue evolving.');
 }
 
 function syncMeshes() {
@@ -534,7 +640,7 @@ function rebuildObstacles() {
 
 function addObstacle(type) {
   if (type === 'box') {
-    obstacles.push({ type, x: obstacleCursor, z: 0, width: 0.7, depth: 34, height: rand(0.55, 1.05) });
+    obstacles.push({ type, x: obstacleCursor, z: 0, width: 0.7, depth: 58, height: rand(0.55, 1.05) });
   } else {
     obstacles.push({ type, x: obstacleCursor, z: rand(-3, 3), radius: rand(0.65, 1.05) });
   }
@@ -575,7 +681,7 @@ function animate() {
   const leader = creatures.reduce((best, creature) => Math.max(best, centerX(creature.particles)), 0);
   if (s.visualsOn) {
     controls.target.lerp(new THREE.Vector3(Math.max(4, leader), 1, 0), 0.035);
-    camera.position.lerp(new THREE.Vector3(Math.max(-8, leader - 9), 7, 14), 0.025);
+    camera.position.lerp(new THREE.Vector3(Math.max(-10, leader - 10), 8, 19), 0.025);
   }
   controls.update();
   renderer.render(scene, camera);
@@ -601,6 +707,7 @@ function updateVisualMode() {
     else syncMeshes();
     setStatus(complete ? `Complete. Best distance ${bestDistance.toFixed(1)} m.` : 'Visuals on. Showing the current simulation state.');
   } else {
+    if (showingBest) exitBestView();
     setStatus('Visuals off. Running generations as fast as possible.');
     runFastChunk();
   }
@@ -608,8 +715,8 @@ function updateVisualMode() {
 
 runButton.addEventListener('click', () => {
   if (complete) resetEvolution();
+  if (showingBest) exitBestView();
   running = !running;
-  showingBest = false;
   runButton.textContent = running ? 'Pause' : 'Run';
   setStatus(running ? 'Evolution running.' : 'Paused.');
   if (running && !settings().visualsOn) runFastChunk();
@@ -626,6 +733,10 @@ clearObstaclesButton.addEventListener('click', () => {
   setStatus('Obstacles cleared.');
 });
 showBestButton.addEventListener('click', showBestCreature);
+exitBestButton.addEventListener('click', exitBestView);
+window.addEventListener('keydown', event => {
+  if (event.key === 'Escape') exitBestView();
+});
 mutationRateInput.addEventListener('input', () => { mutationValue.textContent = `${Math.round(Number(mutationRateInput.value) * 100)}%`; });
 visualSpeedInput.addEventListener('input', () => { speedValue.textContent = `${visualSpeedInput.value}x`; });
 populationSizeInput.addEventListener('change', resetEvolution);
