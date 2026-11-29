@@ -4,9 +4,6 @@ A browser-based genetic algorithm simulation where open-ended 3D creatures evolv
 
 ![Genetic Creatures 3D running](assets/screenshot.png)
 
-![Genetic Creatures 3D demo](assets/demo.gif)
-
-[Watch the demo video](assets/demo.mp4)
 
 ## How it works
 
