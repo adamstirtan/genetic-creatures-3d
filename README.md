@@ -2,6 +2,12 @@
 
 A browser-based genetic algorithm simulation where open-ended 3D creatures evolve body structures and sine-wave muscle patterns to travel as far as they can.
 
+![Genetic Creatures 3D running](assets/screenshot.png)
+
+<video src="assets/demo.mp4" controls muted loop playsinline width="100%"></video>
+
+[Watch the demo video](assets/demo.mp4)
+
 ## How it works
 
 - Each genome encodes body nodes, links between nodes, and muscle timing for selected links.
