@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Genetic Creatures 3D</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js",
+        "three/addons/": "./vendor/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="app">
+    <section id="viewport" aria-label="3D genetic creatures simulation">
+      <div id="hud">
+        <div>
+          <h1>Genetic Creatures 3D</h1>
+          <p id="status">Ready</p>
+        </div>
+        <dl>
+          <div><dt>Generation</dt><dd id="statGeneration">0</dd></div>
+          <div><dt>Best</dt><dd id="statBest">0.0 m</dd></div>
+          <div><dt>Average</dt><dd id="statAverage">0.0 m</dd></div>
+          <div><dt>Leader</dt><dd id="statLeader">0.0 m</dd></div>
+        </dl>
+      </div>
+      <div id="fastOverlay" hidden>
+        <strong>Visuals off</strong>
+        <span>Simulating generations as fast as possible.</span>
+      </div>
+    </section>
+
+    <aside id="panel">
+      <div class="buttonRow">
+        <button id="runButton" type="button">Run</button>
+        <button id="resetButton" type="button">Reset</button>
+      </div>
+
+      <label>
+        Visuals
+        <select id="visualMode">
+          <option value="on" selected>On: watch live</option>
+          <option value="off">Off: fast simulation</option>
+        </select>
+      </label>
+
+      <label>
+        Population
+        <input id="populationSize" type="number" min="4" max="80" step="1" value="24" />
+      </label>
+
+      <label>
+        Seconds per generation
+        <input id="generationSeconds" type="number" min="4" max="40" step="1" value="14" />
+      </label>
+
+      <label>
+        Mutation rate
+        <input id="mutationRate" type="range" min="0" max="0.5" step="0.01" value="0.16" />
+        <span id="mutationValue">16%</span>
+      </label>
+
+      <label>
+        Visual speed
+        <input id="visualSpeed" type="range" min="0.25" max="4" step="0.25" value="1" />
+        <span id="speedValue">1x</span>
+      </label>
+
+      <fieldset>
+        <legend>Completion criteria</legend>
+        <label>
+          Target distance (m)
+          <input id="targetDistance" type="number" min="1" max="500" step="1" value="30" />
+        </label>
+        <label>
+          Max generations
+          <input id="maxGenerations" type="number" min="1" max="10000" step="1" value="120" />
+        </label>
+        <label>
+          Stop after stagnant generations
+          <input id="stagnationLimit" type="number" min="1" max="500" step="1" value="35" />
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Obstacles</legend>
+        <div class="buttonRow">
+          <button id="addBoxButton" type="button">Add wall</button>
+          <button id="addSphereButton" type="button">Add boulder</button>
+        </div>
+        <button id="clearObstaclesButton" type="button">Clear obstacles</button>
+        <p class="hint">Obstacles are placed ahead on the track. Evolution restarts from the current population on the next generation.</p>
+      </fieldset>
+
+      <section id="bestCard">
+        <h2>Best genome</h2>
+        <p id="bestSummary">No completed generation yet.</p>
+        <button id="showBestButton" type="button" disabled>Show best creature</button>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
