@@ -144,50 +144,47 @@ function jitter(value, amount) {
   return value + rand(-amount, amount);
 }
 
-function makeNode(x, y, z, wheel = false) {
+function makeNode(x, y, z) {
   return {
-    x: jitter(x, 0.08),
-    y: clamp(jitter(y, 0.07), 0.22, 2.2),
-    z: jitter(z, 0.08),
-    radius: wheel ? rand(0.16, 0.24) : rand(0.1, 0.24),
-    mass: wheel ? rand(0.5, 1.1) : rand(0.55, 1.5),
-    wheel,
-    wheelRadius: wheel ? rand(0.22, 0.48) : 0,
-    motorSpeed: wheel ? rand(1.2, 4.8) : 0
+    x: jitter(x, 0.12),
+    y: clamp(jitter(y, 0.1), 0.28, 2.4),
+    z: jitter(z, 0.12),
+    radius: rand(0.1, 0.34),
+    mass: rand(0.45, 1.9)
   };
 }
 
-function vehicleNodes(kind) {
+function archetypeNodes(kind) {
+  const count = randInt(MIN_NODES, MAX_NODES);
   const nodes = [];
-  const addWheel = (x, z) => nodes.push(makeNode(x, 0.38, z, true));
-  const addChassis = (x, y, z) => nodes.push(makeNode(x, y, z, false));
-  if (kind === 'car') {
-    addChassis(-0.85, 0.85, 0); addChassis(0.85, 0.85, 0); addChassis(0, 1.15, 0);
-    addWheel(-0.85, -0.62); addWheel(-0.85, 0.62); addWheel(0.85, -0.62); addWheel(0.85, 0.62);
-  } else if (kind === 'trike') {
-    addChassis(-0.75, 0.9, 0); addChassis(0.75, 0.9, 0); addChassis(0, 1.25, 0);
-    addWheel(0.85, 0); addWheel(-0.75, -0.65); addWheel(-0.75, 0.65);
-  } else if (kind === 'truck') {
-    addChassis(-1.15, 0.95, 0); addChassis(0, 1.05, 0); addChassis(1.15, 0.95, 0); addChassis(0.55, 1.35, 0);
-    addWheel(-1.05, -0.68); addWheel(-1.05, 0.68); addWheel(0.15, -0.68); addWheel(0.15, 0.68); addWheel(1.05, -0.68); addWheel(1.05, 0.68);
-  } else if (kind === 'buggy') {
-    addChassis(-0.65, 1.05, 0); addChassis(0.65, 1.05, 0); addChassis(0, 1.45, 0);
-    addWheel(-0.95, -0.78); addWheel(-0.95, 0.78); addWheel(0.95, -0.78); addWheel(0.95, 0.78);
-  } else if (kind === 'unicycle') {
-    addChassis(-0.35, 1.05, 0); addChassis(0.35, 1.05, 0); addChassis(0, 1.5, 0);
-    addWheel(0, 0); addWheel(0.75, -0.45); addWheel(-0.75, 0.45);
+  if (kind === 'chain') {
+    for (let i = 0; i < count; i++) nodes.push(makeNode(-1.5 + i * (3 / Math.max(count - 1, 1)), 0.65 + Math.sin(i * 1.3) * 0.18, Math.cos(i * 1.7) * 0.25));
+  } else if (kind === 'star') {
+    nodes.push(makeNode(0, 0.9, 0));
+    for (let i = 1; i < count; i++) {
+      const angle = (i / Math.max(count - 1, 1)) * Math.PI * 2;
+      nodes.push(makeNode(Math.cos(angle) * rand(0.8, 1.5), rand(0.35, 1.25), Math.sin(angle) * rand(0.8, 1.5)));
+    }
+  } else if (kind === 'walker') {
+    nodes.push(makeNode(-0.7, 1.05, 0), makeNode(0.7, 1.05, 0));
+    const legs = Math.max(3, count - 2);
+    for (let i = 0; i < legs; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      nodes.push(makeNode(rand(-0.9, 0.9), rand(0.3, 0.55), side * rand(0.65, 1.25)));
+    }
+  } else if (kind === 'tower') {
+    for (let i = 0; i < count; i++) nodes.push(makeNode(Math.sin(i * 2.1) * 0.35, 0.35 + i * 0.28, Math.cos(i * 1.6) * 0.35));
+  } else if (kind === 'wide') {
+    for (let i = 0; i < count; i++) nodes.push(makeNode(rand(-0.7, 0.7), rand(0.45, 1.25), -1.5 + i * (3 / Math.max(count - 1, 1))));
   } else {
-    const chassisCount = randInt(3, 5);
-    for (let i = 0; i < chassisCount; i++) addChassis(rand(-1.1, 1.1), rand(0.75, 1.45), rand(-0.35, 0.35));
-    const wheelCount = randInt(2, 5);
-    for (let i = 0; i < wheelCount; i++) addWheel(rand(-1.15, 1.15), choice([-0.7, -0.45, 0, 0.45, 0.7]) + rand(-0.12, 0.12));
+    for (let i = 0; i < count; i++) nodes.push(makeNode(rand(-1.5, 1.5), rand(0.35, 1.8), rand(-1.3, 1.3)));
   }
   return nodes.slice(0, MAX_NODES);
 }
 
 function randomGenome() {
-  const kind = choice(['car', 'trike', 'truck', 'buggy', 'unicycle', 'random', 'random']);
-  const nodes = vehicleNodes(kind);
+  const kind = choice(['chain', 'star', 'walker', 'tower', 'wide', 'blob', 'blob']);
+  const nodes = archetypeNodes(kind);
   const edges = [];
   const used = new Set();
   const addEdge = (a, b) => {
@@ -201,32 +198,26 @@ function randomGenome() {
     edges.push({
       a,
       b,
-      rest: clamp(Math.sqrt(dx * dx + dy * dy + dz * dz), 0.25, 3.4),
-      muscle: false,
-      phase: 0,
-      amp: 0,
-      freq: 0,
-      stiffness: rand(0.72, 1)
+      rest: clamp(Math.sqrt(dx * dx + dy * dy + dz * dz), 0.3, 3.2),
+      muscle: Math.random() < 0.72,
+      phase: rand(0, Math.PI * 2),
+      amp: rand(0.06, 0.5),
+      freq: rand(0.35, 2.8),
+      stiffness: rand(0.35, 1)
     });
   };
 
-  const chassis = nodes.map((node, i) => node.wheel ? -1 : i).filter(i => i >= 0);
-  const wheels = nodes.map((node, i) => node.wheel ? i : -1).filter(i => i >= 0);
-  for (let i = 1; i < chassis.length; i++) addEdge(chassis[i], chassis[i - 1]);
-  if (chassis.length > 2) addEdge(chassis[0], chassis[chassis.length - 1]);
-  for (const wheel of wheels) {
-    let nearest = chassis[0] ?? 0;
-    let best = Infinity;
-    for (const c of chassis) {
-      const dx = nodes[wheel].x - nodes[c].x;
-      const dz = nodes[wheel].z - nodes[c].z;
-      const d = dx * dx + dz * dz;
-      if (d < best) { best = d; nearest = c; }
-    }
-    addEdge(wheel, nearest);
-    if (Math.random() < 0.45 && chassis.length > 1) addEdge(wheel, choice(chassis));
+  if (kind === 'chain' || kind === 'tower' || kind === 'wide') {
+    for (let i = 1; i < nodes.length; i++) addEdge(i, i - 1);
+  } else if (kind === 'star') {
+    for (let i = 1; i < nodes.length; i++) addEdge(0, i);
+  } else if (kind === 'walker') {
+    addEdge(0, 1);
+    for (let i = 2; i < nodes.length; i++) addEdge(i, i % 2 === 0 ? 0 : 1);
+  } else {
+    for (let i = 1; i < nodes.length; i++) addEdge(i, randInt(0, i - 1));
   }
-  const extra = randInt(0, 2);
+  const extra = randInt(0, Math.max(2, nodes.length - 2));
   for (let i = 0; i < extra; i++) addEdge(randInt(0, nodes.length - 1), randInt(0, nodes.length - 1));
 
   return { nodes, edges, fitness: 0, archetype: kind };
@@ -239,28 +230,7 @@ function cloneGenome(genome) {
 function repairGenome(genome) {
   genome.nodes = genome.nodes.slice(0, MAX_NODES);
   while (genome.nodes.length < MIN_NODES) {
-    genome.nodes.push(makeNode(rand(-1, 1), rand(0.7, 1.3), rand(-0.4, 0.4), Math.random() < 0.35));
-  }
-  for (const node of genome.nodes) {
-    node.wheel = Boolean(node.wheel);
-    node.wheelRadius = node.wheel ? clamp(node.wheelRadius || rand(0.22, 0.45), 0.16, 0.62) : 0;
-    node.motorSpeed = node.wheel ? clamp(node.motorSpeed ?? rand(1.5, 4.5), -2.5, 6) : 0;
-    node.radius = clamp(node.radius || 0.18, 0.08, 0.32);
-    node.mass = clamp(node.mass || 1, 0.3, 2.2);
-  }
-  let wheelNodes = genome.nodes.filter(node => node.wheel);
-  if (wheelNodes.length < 2) {
-    const lowest = [...genome.nodes].sort((a, b) => a.y - b.y);
-    for (const node of lowest.slice(0, 2 - wheelNodes.length)) {
-      node.wheel = true;
-      node.wheelRadius = rand(0.24, 0.46);
-      node.motorSpeed = rand(1.8, 4.6);
-      node.y = Math.min(node.y, 0.55);
-    }
-    wheelNodes = genome.nodes.filter(node => node.wheel);
-  }
-  if (!wheelNodes.some(node => node.motorSpeed > 0.4)) {
-    wheelNodes[0].motorSpeed = rand(2, 5);
+    genome.nodes.push({ x: rand(-1, 1), y: rand(0.5, 1.4), z: rand(-0.8, 0.8), radius: rand(0.14, 0.26), mass: rand(0.7, 1.4) });
   }
   const count = genome.nodes.length;
   const seen = new Set();
@@ -270,10 +240,9 @@ function repairGenome(genome) {
     if (seen.has(key)) return false;
     seen.add(key);
     edge.rest = clamp(edge.rest, 0.25, 3.4);
-    edge.muscle = false;
-    edge.amp = 0;
-    edge.freq = 0;
-    edge.stiffness = clamp(edge.stiffness || 0.9, 0.55, 1);
+    edge.amp = clamp(edge.amp, 0, 0.6);
+    edge.freq = clamp(edge.freq, 0.15, 3.6);
+    edge.stiffness = clamp(edge.stiffness, 0.15, 1);
     return true;
   });
 
@@ -297,11 +266,11 @@ function repairGenome(genome) {
         a: i,
         b: nearest,
         rest: clamp(Math.sqrt(nearestDistance), 0.35, 3),
-        muscle: false,
+        muscle: Math.random() < 0.65,
         phase: rand(0, Math.PI * 2),
-        amp: 0,
-        freq: 0,
-        stiffness: rand(0.72, 1)
+        amp: rand(0.08, 0.42),
+        freq: rand(0.4, 2.6),
+        stiffness: rand(0.4, 0.95)
       });
       union(i, nearest);
     }
@@ -335,64 +304,46 @@ function mutate(genome, rate) {
   const child = cloneGenome(genome);
   const structuralRate = Math.min(0.65, rate * 1.7);
   for (const node of child.nodes) {
-    if (Math.random() < rate) node.x += rand(-0.3, 0.3);
-    if (Math.random() < rate) node.y = clamp(node.y + rand(-0.22, 0.22), node.wheel ? 0.2 : 0.45, 2.2);
-    if (Math.random() < rate) node.z += rand(-0.3, 0.3);
-    if (Math.random() < rate * 0.1) {
-      node.x = rand(-1.5, 1.5);
-      node.y = node.wheel ? rand(0.25, 0.55) : rand(0.65, 1.7);
-      node.z = rand(-1, 1);
+    if (Math.random() < rate) node.x += rand(-0.35, 0.35);
+    if (Math.random() < rate) node.y = clamp(node.y + rand(-0.3, 0.3), 0.22, 2.5);
+    if (Math.random() < rate) node.z += rand(-0.35, 0.35);
+    if (Math.random() < rate * 0.12) {
+      node.x = rand(-1.7, 1.7);
+      node.y = rand(0.3, 2);
+      node.z = rand(-1.5, 1.5);
     }
-    if (Math.random() < rate * 0.7) node.radius = clamp(node.radius + rand(-0.05, 0.05), 0.08, 0.32);
-    if (Math.random() < rate * 0.6) node.mass = clamp(node.mass + rand(-0.25, 0.25), 0.3, 2.2);
-    if (node.wheel) {
-      if (Math.random() < rate) node.wheelRadius = clamp(node.wheelRadius + rand(-0.09, 0.09), 0.16, 0.62);
-      if (Math.random() < rate) node.motorSpeed = clamp(node.motorSpeed + rand(-0.9, 0.9), -2.5, 6);
-      if (Math.random() < rate * 0.12) node.motorSpeed = rand(-1, 5.5);
-    }
-    if (Math.random() < structuralRate * 0.18) {
-      node.wheel = !node.wheel;
-      if (node.wheel) {
-        node.wheelRadius = rand(0.22, 0.5);
-        node.motorSpeed = rand(1.2, 5);
-        node.y = Math.min(node.y, 0.55);
-      } else {
-        node.wheelRadius = 0;
-        node.motorSpeed = 0;
-        node.y = Math.max(node.y, 0.7);
-      }
-    }
+    if (Math.random() < rate * 0.8) node.radius = clamp(node.radius + rand(-0.07, 0.07), 0.08, 0.4);
+    if (Math.random() < rate * 0.7) node.mass = clamp(node.mass + rand(-0.3, 0.3), 0.3, 2.4);
   }
   for (const edge of child.edges) {
-    edge.muscle = false;
-    edge.amp = 0;
-    edge.freq = 0;
-    if (Math.random() < rate * 0.8) edge.rest = clamp(edge.rest + rand(-0.22, 0.22), 0.25, 3.4);
-    if (Math.random() < rate * 0.5) edge.stiffness = clamp(edge.stiffness + rand(-0.12, 0.12), 0.55, 1);
-    if (Math.random() < structuralRate * 0.25) edge.a = randInt(0, child.nodes.length - 1);
-    if (Math.random() < structuralRate * 0.25) edge.b = randInt(0, child.nodes.length - 1);
+    if (Math.random() < rate) edge.phase += rand(-1.1, 1.1);
+    if (Math.random() < rate) edge.amp = clamp(edge.amp + rand(-0.14, 0.14), 0, 0.6);
+    if (Math.random() < rate) edge.freq = clamp(edge.freq + rand(-0.5, 0.5), 0.15, 3.6);
+    if (Math.random() < rate * 0.8) edge.rest = clamp(edge.rest + rand(-0.25, 0.25), 0.25, 3.4);
+    if (Math.random() < rate * 0.35) edge.muscle = !edge.muscle;
+    if (Math.random() < structuralRate * 0.28) edge.a = randInt(0, child.nodes.length - 1);
+    if (Math.random() < structuralRate * 0.28) edge.b = randInt(0, child.nodes.length - 1);
   }
   if (Math.random() < structuralRate && child.nodes.length < MAX_NODES) {
     const index = child.nodes.length;
-    const wheel = Math.random() < 0.55;
-    child.nodes.push(makeNode(rand(-1.4, 1.4), wheel ? rand(0.25, 0.5) : rand(0.75, 1.5), rand(-0.9, 0.9), wheel));
-    child.edges.push({ a: index, b: randInt(0, index - 1), rest: rand(0.5, 2), muscle: false, phase: 0, amp: 0, freq: 0, stiffness: rand(0.72, 1) });
-    if (Math.random() < 0.5) child.edges.push({ a: index, b: randInt(0, index - 1), rest: rand(0.5, 2.2), muscle: false, phase: 0, amp: 0, freq: 0, stiffness: rand(0.72, 1) });
+    child.nodes.push(makeNode(rand(-1.7, 1.7), rand(0.3, 2), rand(-1.5, 1.5)));
+    child.edges.push({ a: index, b: randInt(0, index - 1), rest: rand(0.5, 2.2), muscle: true, phase: rand(0, Math.PI * 2), amp: rand(0.08, 0.5), freq: rand(0.35, 2.8), stiffness: rand(0.35, 1) });
+    if (Math.random() < 0.55) child.edges.push({ a: index, b: randInt(0, index - 1), rest: rand(0.5, 2.4), muscle: Math.random() < 0.75, phase: rand(0, Math.PI * 2), amp: rand(0.08, 0.45), freq: rand(0.35, 2.6), stiffness: rand(0.35, 1) });
   }
-  if (Math.random() < structuralRate * 0.5 && child.nodes.length > MIN_NODES) {
+  if (Math.random() < structuralRate * 0.55 && child.nodes.length > MIN_NODES) {
     const removed = randInt(0, child.nodes.length - 1);
     child.nodes.splice(removed, 1);
     child.edges = child.edges
       .filter(edge => edge.a !== removed && edge.b !== removed)
       .map(edge => ({ ...edge, a: edge.a > removed ? edge.a - 1 : edge.a, b: edge.b > removed ? edge.b - 1 : edge.b }));
   }
-  if (Math.random() < structuralRate * 0.8) {
-    child.edges.push({ a: randInt(0, child.nodes.length - 1), b: randInt(0, child.nodes.length - 1), rest: rand(0.4, 2.4), muscle: false, phase: 0, amp: 0, freq: 0, stiffness: rand(0.72, 1) });
+  if (Math.random() < structuralRate * 0.85) {
+    child.edges.push({ a: randInt(0, child.nodes.length - 1), b: randInt(0, child.nodes.length - 1), rest: rand(0.4, 2.6), muscle: Math.random() < 0.75, phase: rand(0, Math.PI * 2), amp: rand(0.06, 0.5), freq: rand(0.3, 3), stiffness: rand(0.3, 1) });
   }
-  if (Math.random() < structuralRate * 0.45 && child.edges.length > child.nodes.length - 1) {
+  if (Math.random() < structuralRate * 0.5 && child.edges.length > child.nodes.length - 1) {
     child.edges.splice(randInt(0, child.edges.length - 1), 1);
   }
-  if (Math.random() < structuralRate * 0.18) {
+  if (Math.random() < structuralRate * 0.22) {
     const fresh = randomGenome();
     child.nodes = fresh.nodes;
     child.edges = fresh.edges;
@@ -402,7 +353,7 @@ function mutate(genome, rate) {
 }
 
 function genomeSignature(genome) {
-  const nodes = genome.nodes.map(node => `${node.x.toFixed(1)},${node.y.toFixed(1)},${node.z.toFixed(1)},${node.wheel ? `w${node.wheelRadius.toFixed(1)}:${node.motorSpeed.toFixed(1)}` : 'c'}`).join('|');
+  const nodes = genome.nodes.map(node => `${node.x.toFixed(1)},${node.y.toFixed(1)},${node.z.toFixed(1)}`).join('|');
   const edges = genome.edges.map(edge => edgeKey(edge.a, edge.b)).sort().join('|');
   return `${genome.nodes.length}:${genome.edges.length}:${nodes}:${edges}`;
 }
@@ -425,67 +376,26 @@ function tournament(pop) {
   return winner;
 }
 
-function makeWheelMesh(node, color) {
-  const group = new THREE.Group();
-  const tire = new THREE.Mesh(
-    new THREE.CylinderGeometry(node.wheelRadius, node.wheelRadius, 0.14, 28),
-    new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.75 })
-  );
-  tire.rotation.x = Math.PI / 2;
-  tire.castShadow = true;
-  group.add(tire);
-  const hub = new THREE.Mesh(
-    new THREE.CylinderGeometry(node.wheelRadius * 0.32, node.wheelRadius * 0.32, 0.17, 18),
-    new THREE.MeshStandardMaterial({ color, roughness: 0.4 })
-  );
-  hub.rotation.x = Math.PI / 2;
-  hub.castShadow = true;
-  group.add(hub);
-  const spinner = new THREE.Group();
-  for (let i = 0; i < 3; i++) {
-    const spoke = new THREE.Mesh(
-      new THREE.BoxGeometry(node.wheelRadius * 1.55, 0.045, 0.035),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 })
-    );
-    spoke.rotation.z = (i / 3) * Math.PI;
-    spoke.position.z = 0.085;
-    spinner.add(spoke);
-  }
-  group.add(spinner);
-  group.userData.spinner = spinner;
-  return group;
-}
-
 function makeCreature(genome, lane, color) {
   const z = (lane - (settings().populationSize - 1) / 2) * 2.05;
   const particles = genome.nodes.map(node => {
     const pos = new THREE.Vector3(node.x, node.y, z + node.z);
-    return {
-      pos,
-      prev: pos.clone(),
-      radius: node.wheel ? node.wheelRadius : node.radius,
-      mass: node.mass,
-      wheel: node.wheel,
-      wheelRadius: node.wheelRadius,
-      motorSpeed: node.motorSpeed,
-      spin: rand(0, Math.PI * 2)
-    };
+    return { pos, prev: pos.clone(), radius: node.radius, mass: node.mass };
   });
   const group = new THREE.Group();
-  const nodeMeshes = genome.nodes.map((node, index) => {
-    const mesh = node.wheel ? makeWheelMesh(node, color) : new THREE.Mesh(
-      new THREE.SphereGeometry(node.radius, 18, 12),
+  const nodeMeshes = particles.map(particle => {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(particle.radius, 18, 12),
       new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.05 })
     );
-    if (!node.wheel) mesh.castShadow = true;
+    mesh.castShadow = true;
     group.add(mesh);
     return mesh;
   });
   const edgeMeshes = genome.edges.map(edge => {
-    const touchesWheel = genome.nodes[edge.a]?.wheel || genome.nodes[edge.b]?.wheel;
     const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(touchesWheel ? 0.04 : 0.032, touchesWheel ? 0.04 : 0.032, 1, 8),
-      new THREE.MeshStandardMaterial({ color: touchesWheel ? 0xfbbf24 : 0xe2e8f0, roughness: 0.55 })
+      new THREE.CylinderGeometry(edge.muscle ? 0.045 : 0.03, edge.muscle ? 0.045 : 0.03, 1, 8),
+      new THREE.MeshStandardMaterial({ color: edge.muscle ? 0xfbbf24 : 0xe2e8f0, roughness: 0.55 })
     );
     mesh.castShadow = true;
     group.add(mesh);
@@ -533,7 +443,7 @@ function resetEvolution() {
   exitBestButton.hidden = true;
   bestSummary.textContent = 'No completed generation yet.';
   startGeneration();
-  setStatus('Ready. Press Run to evolve weird vehicles.');
+  setStatus('Ready. Press Run to evolve weird creatures.');
 }
 
 function collideParticle(p) {
@@ -541,9 +451,8 @@ function collideParticle(p) {
     p.pos.y = p.radius;
     const vx = p.pos.x - p.prev.x;
     const vz = p.pos.z - p.prev.z;
-    const friction = p.wheel ? 0.94 : 0.55;
-    p.prev.x = p.pos.x - vx * friction;
-    p.prev.z = p.pos.z - vz * friction;
+    p.prev.x = p.pos.x - vx * 0.55;
+    p.prev.z = p.pos.z - vz * 0.55;
   }
   for (const obstacle of obstacles) {
     if (obstacle.type === 'box') {
@@ -574,38 +483,25 @@ function collideParticle(p) {
 
 function stepCreature(creature, time) {
   for (const p of creature.particles) {
-    const velocity = p.pos.clone().sub(p.prev).multiplyScalar(0.99);
+    const velocity = p.pos.clone().sub(p.prev).multiplyScalar(0.985);
     p.prev.copy(p.pos);
     p.pos.add(velocity);
     p.pos.y += GRAVITY * DT * DT;
   }
 
-  for (let iteration = 0; iteration < 6; iteration++) {
+  for (let iteration = 0; iteration < 5; iteration++) {
     for (const edge of creature.genome.edges) {
       const a = creature.particles[edge.a];
       const b = creature.particles[edge.b];
       const delta = b.pos.clone().sub(a.pos);
       const distance = Math.max(delta.length(), 0.0001);
-      const target = edge.rest;
+      const target = edge.muscle ? edge.rest * (1 + edge.amp * Math.sin(Math.PI * 2 * edge.freq * time + edge.phase)) : edge.rest;
       const difference = (distance - target) / distance;
       const totalMass = a.mass + b.mass;
       a.pos.add(delta.clone().multiplyScalar(difference * edge.stiffness * (b.mass / totalMass)));
       b.pos.sub(delta.clone().multiplyScalar(difference * edge.stiffness * (a.mass / totalMass)));
     }
     for (const p of creature.particles) collideParticle(p);
-  }
-
-  for (const p of creature.particles) {
-    if (!p.wheel) continue;
-    const contact = p.pos.y <= p.wheelRadius + 0.035;
-    const spinSpeed = contact ? p.motorSpeed : p.motorSpeed * 0.35;
-    p.spin -= (spinSpeed / Math.max(p.wheelRadius, 0.05)) * DT;
-    if (!contact) continue;
-    const vx = (p.pos.x - p.prev.x) / DT;
-    const desiredVx = p.motorSpeed;
-    const correction = clamp((desiredVx - vx) * DT * 0.32, -0.08, 0.08);
-    p.pos.x += correction;
-    p.prev.x += correction * 0.35;
   }
   creature.fitness = Math.max(0, centerX(creature.particles) - creature.startX);
 }
@@ -627,7 +523,7 @@ function finishGeneration() {
     lastImprovementGeneration = generation;
   }
   const average = population.reduce((sum, genome) => sum + (genome.fitness || 0), 0) / population.length;
-  bestSummary.textContent = `Generation ${generation}: best ${generationBest.toFixed(1)} m, average ${average.toFixed(1)} m. Best vehicle has ${bestGenome.nodes.length} vehicle nodes and ${bestGenome.edges.length} struts.`;
+  bestSummary.textContent = `Generation ${generation}: best ${generationBest.toFixed(1)} m, average ${average.toFixed(1)} m. Best genome has ${bestGenome.nodes.length} body nodes and ${bestGenome.edges.length} links.`;
   showBestButton.disabled = !bestGenome;
 
   const s = settings();
@@ -666,32 +562,28 @@ function showBestCreature() {
   running = false;
   runButton.textContent = 'Run';
   exitBestButton.hidden = false;
-  showBestButton.textContent = 'Restart best vehicle';
+  showBestButton.textContent = 'Restart best creature';
   clearCreatures();
   const showcase = makeCreature(cloneGenome(bestGenome), Math.floor(settings().populationSize / 2), 0xa7f3d0);
   showcase.startX = centerX(showcase.particles);
   creatures = [showcase];
   generationTime = 0;
   syncMeshes();
-  setStatus(`Showing best vehicle. Best distance ${bestDistance.toFixed(1)} m. Use Exit best view to return to the population.`);
+  setStatus(`Showing best creature. Best distance ${bestDistance.toFixed(1)} m. Use Exit best view to return to the population.`);
 }
 
 function exitBestView() {
   if (!showingBest) return;
   showingBest = false;
   exitBestButton.hidden = true;
-  showBestButton.textContent = 'Show best vehicle';
+  showBestButton.textContent = 'Show best creature';
   startGeneration();
   setStatus(complete ? `Complete. Best distance ${bestDistance.toFixed(1)} m.` : 'Back to the population. Press Run to continue evolving.');
 }
 
 function syncMeshes() {
   for (const creature of creatures) {
-    creature.particles.forEach((particle, index) => {
-      const mesh = creature.nodeMeshes[index];
-      mesh.position.copy(particle.pos);
-      if (particle.wheel && mesh.userData.spinner) mesh.userData.spinner.rotation.z = particle.spin;
-    });
+    creature.particles.forEach((particle, index) => creature.nodeMeshes[index].position.copy(particle.pos));
     creature.genome.edges.forEach((edge, index) => {
       const a = creature.particles[edge.a].pos;
       const b = creature.particles[edge.b].pos;

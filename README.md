@@ -1,16 +1,17 @@
-# Genetic Vehicles 3D
+# Genetic Creatures 3D
 
-A browser-based genetic algorithm simulation where open-ended 3D vehicles evolve chassis structures, wheel placement, wheel size, and motor speed to travel as far as they can.
+A browser-based genetic algorithm simulation where open-ended 3D creatures evolve body structures and sine-wave muscle patterns to travel as far as they can.
 
-![Genetic Vehicles 3D running](assets/screenshot.png)
+![Genetic Creatures 3D running](assets/screenshot.png)
+
 
 ## How it works
 
-- Each genome encodes chassis nodes, structural struts, wheel nodes, wheel radii, and motor speeds.
-- Vehicles are simulated as connected point masses with distance constraints.
-- Locomotion comes from driven wheels turning against the ground. There are no sine-wave muscles.
+- Each genome encodes body nodes, links between nodes, and muscle timing for selected links.
+- Creatures are simulated as connected point masses with distance constraints.
+- Muscle links change length with sine waves, which makes the creatures crawl, flop, roll, and occasionally discover surprisingly effective gaits.
 - Fitness is distance travelled during one generation.
-- Selection uses elitism plus tournament selection. Children are made with crossover and mutation, including stronger structural changes: adding/removing chassis or wheel nodes, rewiring struts, moving wheels, changing wheel size, and changing motor speed.
+- Selection uses elitism plus tournament selection. Children are made with crossover and mutation, including stronger structural changes: adding/removing body nodes, rewiring links, moving nodes, and occasional fresh body plans to keep the population varied.
 
 ## Controls
 
@@ -18,7 +19,6 @@ A browser-based genetic algorithm simulation where open-ended 3D vehicles evolve
 - Set population size, generation length, mutation rate, and completion criteria.
 - Completion can be based on target distance, maximum generations, or stagnant generations.
 - Add walls and boulders to the track to make the environment harder.
-- Use **Show best vehicle** to inspect the best evolved vehicle, then **Exit best view** to return to the population.
 
 ## Run locally
 
@@ -32,4 +32,4 @@ Then open `http://localhost:8000`.
 
 ## GitHub Pages
 
-This repository is ready for GitHub Pages from the repository root. In GitHub, open **Settings > Pages**, choose **Deploy from a branch**, select the `master` branch and `/ (root)`, then save.
+This repository is ready for GitHub Pages from the repository root. In GitHub, open **Settings > Pages**, choose **Deploy from a branch**, select the main branch and `/ (root)`, then save.
